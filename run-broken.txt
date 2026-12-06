@@ -1,0 +1,35 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- /home/user/kvyt-tests/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/user/kvyt-tests
+plugins: anyio-4.16.0
+collecting ... collected 3 items
+
+tests/test_cancel.py::test_cancel_returns_seat_and_sends_one_notification PASSED [ 33%]
+tests/test_conflict.py::test_conflict_second_buyer_gets_409 PASSED       [ 66%]
+tests/test_purchase.py::test_purchase_single_seat FAILED                 [100%]
+
+=================================== FAILURES ===================================
+__________________________ test_purchase_single_seat ___________________________
+
+    def test_purchase_single_seat():
+        """01 Купівля: місце -> бронь -> confirm -> бронь у списку -> місце sold -> прибирання."""
+        with new_client() as c:
+            user = register_user(c, "buyer")
+            h = user["headers"]
+            booking_id = None
+            try:
+                seat = find_free_seat(c, h)
+    
+                r = hold(c, h, seat["session_id"], [seat["seat_id"]])
+                assert r.status_code == 201, r.text
+                booking = r.json()
+                booking_id = booking["id"]
+                assert booking["status"] == "HELD"
+>               assert booking["total_uah"] == seat["price"]
+E               assert 600 == 900
+
+tests/test_purchase.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_purchase.py::test_purchase_single_seat - assert 600 == 900
+========================= 1 failed, 2 passed in 3.27s ==========================

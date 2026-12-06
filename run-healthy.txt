@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- /home/user/kvyt-tests/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/user/kvyt-tests
+plugins: anyio-4.16.0
+collecting ... collected 3 items
+
+tests/test_cancel.py::test_cancel_returns_seat_and_sends_one_notification PASSED [ 33%]
+tests/test_conflict.py::test_conflict_second_buyer_gets_409 PASSED       [ 66%]
+tests/test_purchase.py::test_purchase_single_seat PASSED                 [100%]
+
+============================== 3 passed in 3.55s ===============================
