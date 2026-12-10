@@ -3,11 +3,12 @@ platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- /home/user/kvyt-t
 cachedir: .pytest_cache
 rootdir: /home/user/kvyt-tests
 plugins: anyio-4.16.0
-collecting ... collected 3 items
+collecting ... collected 4 items
 
-tests/test_cancel.py::test_cancel_returns_seat_and_sends_one_notification PASSED [ 33%]
-tests/test_conflict.py::test_conflict_second_buyer_gets_409 PASSED       [ 66%]
-tests/test_purchase.py::test_purchase_single_seat FAILED                 [100%]
+tests/test_cancel.py::test_cancel_returns_seat_and_sends_one_notification PASSED [ 25%]
+tests/test_conflict.py::test_conflict_second_buyer_gets_409 PASSED       [ 50%]
+tests/test_purchase.py::test_purchase_single_seat FAILED                 [ 75%]
+tests/test_rebook_after_cancel.py::test_seat_can_be_rebooked_after_cancel FAILED [100%]
 
 =================================== FAILURES ===================================
 __________________________ test_purchase_single_seat ___________________________
@@ -30,6 +31,51 @@ __________________________ test_purchase_single_seat ___________________________
 E               assert 600 == 900
 
 tests/test_purchase.py:19: AssertionError
+____________________ test_seat_can_be_rebooked_after_cancel ____________________
+
+    def test_seat_can_be_rebooked_after_cancel():
+        with new_client() as client:
+            created = []  # (headers, booking_id) для прибирання
+            try:
+                user_1 = register_user(client, "first")
+                user_2 = register_user(client, "second")
+    
+                seat = find_free_seat(client, user_1["headers"])
+                session_id, seat_id = seat["session_id"], seat["seat_id"]
+    
+                # 1. Перший користувач бронює місце
+                r1 = hold(client, user_1["headers"], session_id, [seat_id])
+                assert r1.status_code == 201, r1.text
+                booking_1 = r1.json()
+                created.append((user_1["headers"], booking_1["id"]))
+                assert booking_1["status"] == "HELD"
+                assert seat_ids(booking_1) == [seat_id]
+    
+                # 2. Поки бронь активна, місце утримується (SeatOut.state: available/held/sold/blocked)
+                assert get_seat_state(client, user_1["headers"], session_id, seat_id) == "held"
+    
+                # 3. Скасування
+                r = client.post(f"/bookings/{booking_1['id']}/cancel", headers=user_1["headers"])
+                assert r.status_code == 200, r.text
+                assert r.json()["status"] == "CANCELLED"
+    
+                # 4. Місце звільнилось
+                assert get_seat_state(client, user_2["headers"], session_id, seat_id) == "available"
+    
+                # 5. Другий користувач бронює те саме місце
+                r2 = hold(client, user_2["headers"], session_id, [seat_id])
+                assert r2.status_code == 201, r2.text
+                booking_2 = r2.json()
+                created.append((user_2["headers"], booking_2["id"]))
+                assert booking_2["status"] == "HELD"
+                assert booking_2["id"] != booking_1["id"]
+                assert seat_ids(booking_2) == [seat_id]
+                # Swagger: BookingItemOut.price_uah і Booking.total_uah = ціна місця з GET /sessions/{id}/seats
+>               assert booking_2["items"][0]["price_uah"] == seat["price"]
+E               assert 600 == 900
+
+tests/test_rebook_after_cancel.py:47: AssertionError
 =========================== short test summary info ============================
 FAILED tests/test_purchase.py::test_purchase_single_seat - assert 600 == 900
-========================= 1 failed, 2 passed in 3.27s ==========================
+FAILED tests/test_rebook_after_cancel.py::test_seat_can_be_rebooked_after_cancel
+========================= 2 failed, 2 passed in 4.38s ==========================
